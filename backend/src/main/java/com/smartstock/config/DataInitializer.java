@@ -42,6 +42,7 @@ public class DataInitializer implements CommandLineRunner {
     @Transactional
     public void run(String... args) throws Exception {
         if (userRepository.count() > 0) {
+            System.out.println(">>> SmartStock database already initialized; skipping demo seed data.");
             return;
         }
 

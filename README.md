@@ -107,20 +107,44 @@ By marking multi-step operations (`createSale`, `receivePurchaseOrder`, `adjustS
 ## 6. Setup and Running Instructions
 
 ### Backend Setup
-1. Open terminal in `smartstock/backend`.
-2. **Database Configuration:**
-   * **H2 In-Memory (Active & Default):** Ready out-of-the-box in `src/main/resources/application.properties` (`jdbc:h2:mem:smartstock_db`). No database installation or setup required.
-   * **H2 Web Console:** Access at `http://localhost:8080/h2-console` (JDBC URL: `jdbc:h2:mem:smartstock_db`, Username: `sa`, Password: leave blank).
-   * **MySQL (Optional):** Uncomment the MySQL section in `application.properties` and comment out the H2 section if you wish to connect to a local MySQL server (`smartstock_db`).
-3. **Run Backend Application:**
-   ```bash
-   # Using Maven Wrapper (Windows PowerShell / CMD)
-   .\mvnw.cmd spring-boot:run
 
-   # Or using standard Maven (if installed)
-   mvn spring-boot:run
+#### Option A: Quick Demo Mode (H2 In-Memory — Default)
+1. Open a terminal in `smartstock/backend`.
+2. **H2 In-Memory (Default Profile):** Configured in `src/main/resources/application.properties` (`jdbc:h2:mem:smartstock_db`). No database installation required, though data resets on restart.
+3. **Run Backend Application:**
+   ```powershell
+   .\mvnw.cmd spring-boot:run
    ```
-4. Backend runs live on **`http://localhost:8080`**. Demo database seed data automatically populates on startup.
+4. Backend runs on **`http://localhost:8080`** and the H2 Web Console is available at **`http://localhost:8080/h2-console`** (JDBC URL: `jdbc:h2:mem:smartstock_db`, Username: `sa`, Password: empty).
+
+#### Option B: Persistent Mode (MySQL 8 Profile)
+1. **Install MySQL 8:**
+   * Download and install **MySQL Community Server 8.x** (from [dev.mysql.com](https://dev.mysql.com/downloads/mysql/)) and ensure the MySQL service is running on port `3306`.
+2. **Create the Database:**
+   * Run the provided initialization script from `smartstock/backend`:
+     ```powershell
+     mysql -u root -p < schema.sql
+     ```
+   * *(The MySQL JDBC URL also sets `createDatabaseIfNotExist=true`, so Hibernate will create `smartstock_db` automatically if the MySQL user has `CREATE` privileges.)*
+3. **Set Credentials via Environment Variables:**
+   ```powershell
+   $env:DB_USERNAME="root"
+   $env:DB_PASSWORD="your_mysql_password"
+   ```
+   *(If unset, `application-mysql.properties` defaults to `DB_USERNAME=root` and an empty password.)*
+4. **Start the Backend with the `mysql` Profile:**
+   ```powershell
+   cd smartstock/backend
+   .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=mysql"
+   ```
+   Hibernate creates/updates all 9 tables on first boot, and `DataInitializer` seeds demo accounts (`admin`, `manager`, `staff`) only when the `users` table is empty.
+
+#### Switching Back to H2
+* Stop the backend (`Ctrl+C`) and start it again **without** the `mysql` profile:
+  ```powershell
+  .\mvnw.cmd spring-boot:run
+  ```
+* No configuration file edits are needed.
 
 ### Frontend Setup
 1. Open terminal in `smartstock/frontend`.
@@ -135,7 +159,7 @@ By marking multi-step operations (`createSale`, `receivePurchaseOrder`, `adjustS
 
 ## 7. Automated Backend Test Suite
 Run the unit and integration tests using JUnit 5 & Mockito:
-```bash
-mvn test -Dspring.profiles.active=test
+```powershell
+.\mvnw.cmd test "-Dspring.profiles.active=test"
 ```
 Includes test cases for Authentication, Product creation, Sale stock checking, Stock deduction, and Purchase Order receiving.

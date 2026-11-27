@@ -7,7 +7,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "sales")
+@Table(name = "sales", indexes = {
+        @Index(name = "idx_sales_invoice_number", columnList = "invoice_number")
+})
 public class Sale {
 
     @Id
@@ -23,7 +25,7 @@ public class Sale {
     @Column(name = "customer_name", length = 100)
     private String customerName;
 
-    @Column(name = "customer_contact", length = 50)
+    @Column(name = "customer_contact", length = 100)
     private String customerContact;
 
     @ManyToOne(fetch = FetchType.EAGER)

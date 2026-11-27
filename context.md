@@ -241,13 +241,15 @@ flowchart TD
 | **HTTP Client** | Axios | 1.6.7 | HTTP requests with request/response JWT interceptors |
 
 ### 3.3 Persistence & Database Strategy (Dual H2 / MySQL)
-SmartStock supports a zero-friction dual database strategy configured in `src/main/resources/application.properties`:
-* **H2 In-Memory Database (Default & Active):**
+SmartStock supports a zero-friction dual database strategy using Spring profiles:
+* **H2 In-Memory Database (Default Profile — `application.properties`):**
   - JDBC URL: `jdbc:h2:mem:smartstock_db;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE`
-  - Zero-installation needed. Enables immediate evaluation upon running `mvn spring-boot:run`.
+  - Zero-installation needed. Enables immediate evaluation upon running `.\mvnw.cmd spring-boot:run`.
   - Accessible via the integrated H2 Web Console at `http://localhost:8080/h2-console`.
-* **MySQL 8.0 (Production-Ready):**
-  - Pre-configured, commented blocks in `application.properties` allow instant switching to a local or cloud MySQL instance (`smartstock_db`) without code modifications.
+* **MySQL 8.0 Persistent Database (`mysql` Profile — `application-mysql.properties`):**
+  - Connects to `jdbc:mysql://localhost:3306/smartstock_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true` using `DB_USERNAME` and `DB_PASSWORD` environment variables.
+  - Activated with `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=mysql"`.
+  - `DataInitializer` checks `userRepository.count() > 0` before seeding demo data, ensuring restarts do not duplicate rows.
 
 ### 3.4 Developer Tooling & Bundled Maven
 The repository includes a self-contained Apache Maven binary in the workspace:
@@ -716,6 +718,7 @@ Adj_java/
     ├── backend/                          # Spring Boot 3.2.3 Backend Application
     │   ├── mvnw.cmd                      # Windows wrapper targeting bundled Maven
     │   ├── pom.xml                       # Maven build descriptor & dependencies
+    │   ├── schema.sql                    # MySQL 8 database creation script
     │   └── src/
     │       ├── main/
     │       │   ├── java/com/smartstock/
@@ -731,7 +734,8 @@ Adj_java/
     │       │   │   ├── security/                    # Spring Security 6 & JWT components (5 classes)
     │       │   │   └── service/                     # Service interfaces & implementations (10 services)
     │       │   └── resources/
-    │       │       ├── application.properties       # Server, H2/MySQL, JPA, JWT configuration
+    │       │       ├── application.properties       # Default H2, server & JWT configuration
+    │       │       ├── application-mysql.properties # MySQL 8 profile configuration
     │       │       └── application-test.properties  # Test profile configuration
     │       └── test/java/com/smartstock/
     │           └── service/                         # JUnit 5 & Mockito test suite
@@ -777,18 +781,18 @@ Adj_java/
 * **Node.js & npm:** Node.js v18.0.0+ and npm v9.0.0+.
 * **Maven:** Bundled in `Adj_java/tools/apache-maven-3.9.6` (accessible via `mvnw.cmd`). External Maven is optional.
 
-### 10.2 Backend Setup & Execution
+### 10.2 Running the Backend (Backend Setup & Execution)
 1. Open PowerShell or Command Prompt and navigate to `smartstock/backend`:
    ```powershell
    cd "c:\Users\Astha Pandey\OneDrive\Desktop\Adj_java\smartstock\backend"
    ```
-2. Launch the backend using the bundled Maven wrapper:
+2. Launch the backend in **default H2 in-memory mode** using the bundled Maven wrapper:
    ```powershell
    .\mvnw.cmd spring-boot:run
    ```
    *(Or using a system-installed Maven: `mvn spring-boot:run`)*
 3. The server starts up on **`http://localhost:8080`**.
-4. The database is initialized and seeded with demo accounts, categories, products, suppliers, purchase orders, and sales history.
+4. The database is initialized and seeded with demo accounts (`admin`, `manager`, `staff`), categories, products, suppliers, purchase orders, and sales history. Note that H2 is in-memory, so data is reset when the server restarts.
 
 ### 10.3 Frontend Setup & Execution
 1. Open a new terminal and navigate to `smartstock/frontend`:
@@ -809,27 +813,35 @@ Adj_java/
    ```
    *(All requests to `/api/*` are automatically proxied by Vite to the Spring Boot backend on port 8080).*
 
-### 10.4 Database Switch: H2 to Local MySQL
-To switch from H2 to MySQL:
-1. Open `smartstock/backend/src/main/resources/application.properties`.
-2. Comment out the H2 lines:
-   ```properties
-   # spring.datasource.url=jdbc:h2:mem:smartstock_db;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
-   # spring.datasource.driver-class-name=org.h2.Driver
-   # spring.datasource.username=sa
-   # spring.datasource.password=
-   # spring.h2.console.enabled=true
-   # spring.h2.console.path=/h2-console
+### 10.4 Database Switch: H2 to Local MySQL 8 (and Switching Back)
+To run SmartStock with a persistent local **MySQL 8** database:
+1. **Install MySQL 8:**
+   - Download and install **MySQL Community Server 8.x** and ensure the MySQL server is listening on `localhost:3306`.
+2. **Create the Database:**
+   - Execute `smartstock/backend/schema.sql`:
+     ```powershell
+     cd "c:\Users\Astha Pandey\OneDrive\Desktop\Adj_java\smartstock\backend"
+     mysql -u root -p < schema.sql
+     ```
+   - *(Alternatively, the `mysql` profile URL includes `createDatabaseIfNotExist=true`, which creates `smartstock_db` automatically on first connection if permitted.)*
+3. **Set Environment Variables (`DB_USERNAME` and `DB_PASSWORD`):**
+   ```powershell
+   $env:DB_USERNAME="root"
+   $env:DB_PASSWORD="your_mysql_password"
    ```
-3. Uncomment the MySQL configuration block:
-   ```properties
-   spring.datasource.url=jdbc:mysql://localhost:3306/smartstock_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-   spring.datasource.username=root
-   spring.datasource.password=your_mysql_password
-   spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
-   spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.MySQL8Dialect
+   *(Command Prompt equivalent: `set DB_USERNAME=root` and `set DB_PASSWORD=your_mysql_password`. If unset, `application-mysql.properties` defaults to `root` and an empty password.)*
+4. **Start with the `mysql` Profile:**
+   ```powershell
+   .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=mysql"
    ```
-4. Restart the Spring Boot backend. Hibernate will automatically create all tables.
+   - Hibernate (`spring.jpa.hibernate.ddl-auto=update`) automatically creates all 9 tables, constraints, and indexes.
+   - `DataInitializer` checks `userRepository.count() > 0` so demo data is seeded once and never duplicated across restarts.
+5. **Switch Back to H2 In-Memory Mode:**
+   - Stop the backend and launch it without the `mysql` profile:
+     ```powershell
+     .\mvnw.cmd spring-boot:run
+     ```
+   - Spring Boot falls back to `application.properties` (H2 in-memory mode) with zero file edits required.
 
 ### 10.5 Running the Automated Test Suite
 To execute the backend unit and integration test suite:
